@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محول PDF الذكي - تحويل الصور والنصوص العربية إلى PDF مجاناً</title>
+    <meta name="description" content="أداة مجانية وسريعة لتحويل الصور والنصوص العربية إلى ملف PDF احترافي مباشرة من متصفحك بدون رفع الملفات لأي سيرفر.">
+    
+    <!-- استدعاء خط Cairo من Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- استدعاء Tailwind CSS للتصميم المتجاوب والعصري -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- استدعاء مكتبتي jsPDF و html2canvas من روابط CDN موثوقة -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        cairo: ['Cairo', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+            overflow-x: hidden;
+        }
+
+        /* تخصيص شريط التمرير */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* حاوية مخفية لالتقاط النص العربي بدقة عالية دون تشويه */
+        #arabic-render-sandbox {
+            position: fixed;
+            left: -9999px;
+            top: 0;
+            width: 794px; /* عرض ورقة A4 القياسي بدقة 96DPI */
+            background-color: #ffffff;
+            padding: 50px;
+            box-sizing: border-box;
+            direction: rtl;
+            font-family: 'Cairo', sans-serif;
+            line-height: 1.8;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            z-index: -100;
+        }
+
+        /* تأثيرات حركية ناعمة */
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- صندوق تنبيهات مخصص (بديل alert) -->
+    <div id="toast-container" class="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 w-11/12 max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- الرأس (Header) -->
+    <header class="bg-gradient-to-l from-blue-700 via-blue-600 to-indigo-700 text-white shadow-lg">
+        <div class="container mx-auto px-4 py-6 max-w-4xl text-center">
+            <div class="inline-flex items-center justify-center p-2 bg-white/10 rounded-2xl mb-3 backdrop-blur-sm">
+                <svg class="w-8 h-8 text-blue-200 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+                <span class="font-bold text-sm tracking-wide text-blue-100">مجاني 100% • سريع • آمن</span>
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-extrabold mb-2 leading-tight">
+                محول الصور والنصوص العربية إلى PDF
+            </h1>
+            <p class="text-blue-100 text-sm sm:text-base max-w-xl mx-auto">
+                اجمع صورك أو حوّل مقالاتك ونصوصك العربية إلى ملف PDF احترافي بضغطة زر واحدة وبأعلى جودة ممكنة.
+            </p>
+        </div>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="flex-grow container mx-auto px-4 py-6 max-w-4xl">
+
+        <!-- المساحة الإعلانية رقم 1: أعلى الصفحة تحت العنوان مباشرة -->
+        <div class="w-full bg-slate-100 border-2 border-dashed border-slate-300 rounded-xl p-3 mb-6 text-center min-h-[90px] flex flex-col items-center justify-center overflow-hidden">
+            <span class="text-[10px] text-slate-400 mb-1">مساحة إعلانية</span>
+            <!-- ضع كود إعلان Adsterra هنا -->
+        </div>
+
+        <!-- نظام التبويبات (Tabs) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-1.5 mb-6 grid grid-cols-2 gap-2">
+            <button id="tab-images" onclick="switchTab('images')" class="tab-btn active flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl font-bold text-sm sm:text-base transition-all duration-200 bg-blue-600 text-white shadow-md">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                </svg>
+                <span>تحويل الصور إلى PDF</span>
+            </button>
+            <button id="tab-text" onclick="switchTab('text')" class="tab-btn flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl font-bold text-sm sm:text-base transition-all duration-200 text-slate-600 hover:bg-slate-100">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                </svg>
+                <span>تحويل النصوص إلى PDF</span>
+            </button>
+        </div>
+
+        <!-- القسم الأول: تحويل الصور إلى PDF -->
+        <section id="section-images" class="fade-in bg-white rounded-2xl shadow-md border border-slate-200 p-5 sm:p-8 mb-8">
+            
+            <!-- منطقة رفع الصور -->
+            <div class="mb-6">
+                <label for="image-input" class="cursor-pointer group block w-full border-2 border-dashed border-blue-300 hover:border-blue-600 bg-blue-50/50 hover:bg-blue-50 rounded-2xl p-8 text-center transition-all duration-200">
+                    <div class="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                        </svg>
+                    </div>
+                    <span class="block text-lg font-bold text-slate-800 mb-1">اضغط لاختيار الصور من جهازك</span>
+                    <span class="block text-xs sm:text-sm text-slate-500">يمكنك تحديد عدة صور دفعة واحدة (JPG, PNG, WEBP)</span>
+                </label>
+                <input type="file" id="image-input" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event)">
+            </div>
+
+            <!-- خيارات إعدادات PDF للصور -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 mb-6">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">مقاس الورقة</label>
+                    <select id="img-page-size" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="a4">مقاس A4 قياسي</option>
+                        <option value="auto">تلقائي (بحجم كل صورة)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">الهوامش البيضاء</label>
+                    <select id="img-margin" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="10">هوامش متوسطة (موصى به)</option>
+                        <option value="0">بدون هوامش (ملء الصفحة)</option>
+                        <option value="20">هوامش كبيرة</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">اسم الملف النهائي</label>
+                    <input type="text" id="img-filename" value="مستند-الصور" placeholder="اكتب اسم الملف..." class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+            </div>
+
+            <!-- شبكة معاينة الصور المرفوعة -->
+            <div id="images-preview-wrapper" class="hidden mb-6">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-bold text-slate-700 text-sm sm:text-base">
+                        الصور المحددة (<span id="images-count" class="text-blue-600">0</span>)
+                    </h3>
+                    <button onclick="clearAllImages()" class="text-xs text-red-600 hover:text-red-700 font-bold bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg transition">
+                        حذف الكل
+                    </button>
+                </div>
+                
+                <!-- شبكة البطاقات -->
+                <div id="images-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                    <!-- يتم توليد بطاقات الصور هنا عبر الجافاسكربت -->
+                </div>
+            </div>
+
+            <!-- زر إنشاء وتحميل PDF للصور -->
+            <button onclick="startSmartGeneration('images')" class="w-full bg-gradient-to-l from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-4 px-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2 text-base sm:text-lg active:scale-[0.99]">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                </svg>
+                <span>إنشاء وتحميل ملف PDF</span>
+            </button>
+        </section>
+
+        <!-- القسم الثاني: تحويل النصوص العربية إلى PDF -->
+        <section id="section-text" class="hidden fade-in bg-white rounded-2xl shadow-md border border-slate-200 p-5 sm:p-8 mb-8">
+            
+            <!-- شريط أدوات تنسيق النص -->
+            <div class="bg-slate-100 p-3 rounded-xl border border-slate-200 mb-4 flex flex-wrap items-center justify-between gap-3">
+                
+                <!-- التحكم في حجم الخط -->
+                <div class="flex items-center gap-1.5 bg-white p-1 rounded-lg border border-slate-200">
+                    <span class="text-xs font-bold text-slate-500 px-2">الحجم:</span>
+                    <button type="button" onclick="setTextFontSize('16px', this)" class="size-btn px-2.5 py-1 rounded text-xs font-bold text-slate-600 hover:bg-slate-100">صغير</button>
+                    <button type="button" onclick="setTextFontSize('20px', this)" class="size-btn active px-2.5 py-1 rounded text-xs font-bold bg-blue-600 text-white">متوسط</button>
+                    <button type="button" onclick="setTextFontSize('26px', this)" class="size-btn px-2.5 py-1 rounded text-xs font-bold text-slate-600 hover:bg-slate-100">كبير</button>
+                </div>
+
+                <!-- التحكم في محاذاة النص -->
+                <div class="flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-200">
+                    <button type="button" onclick="setTextAlign('right', this)" title="محاذاة لليمين" class="align-btn active p-1.5 rounded bg-blue-600 text-white">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M10 12h10M6 18h14"></path></svg>
+                    </button>
+                    <button type="button" onclick="setTextAlign('center', this)" title="توسيط" class="align-btn p-1.5 rounded text-slate-600 hover:bg-slate-100">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M7 12h10M5 18h14"></path></svg>
+                    </button>
+                    <button type="button" onclick="setTextAlign('left', this)" title="محاذاة لليسار" class="align-btn p-1.5 rounded text-slate-600 hover:bg-slate-100">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h14"></path></svg>
+                    </button>
+                </div>
+
+                <!-- التحكم في لون النص -->
+                <div class="flex items-center gap-2 bg-white px-3 py-1 rounded-lg border border-slate-200">
+                    <label for="text-color-picker" class="text-xs font-bold text-slate-600 cursor-pointer">لون الخط:</label>
+                    <input type="color" id="text-color-picker" value="#1e293b" onchange="setTextColor(this.value)" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                </div>
+            </div>
+
+            <!-- مربع كتابة النص العربي -->
+            <div class="mb-4">
+                <textarea id="arabic-textarea" rows="9" placeholder="اكتب أو الصق النص العربي هنا... سيتم تحويله بنفس التنسيق والخط الواضح إلى ملف PDF دون أي تقطيع في الحروف." style="font-size: 20px; text-align: right; color: #1e293b;" class="w-full p-4 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:outline-none transition-colors leading-relaxed resize-y"></textarea>
+                <div class="flex justify-between items-center mt-1.5 text-xs text-slate-400 px-1">
+                    <span>يدعم التشكيل والرموز والأرقام العربية والإنجليزية</span>
+                    <button type="button" onclick="document.getElementById('arabic-textarea').value=''" class="text-slate-500 hover:text-red-500 underline">مسح النص</button>
+                </div>
+            </div>
+
+            <!-- اسم الملف للنصوص -->
+            <div class="mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <label for="text-filename" class="block text-xs font-bold text-slate-600 mb-1.5">اسم ملف PDF المطلوب قبل الحفظ</label>
+                <input type="text" id="text-filename" value="مستند-نصي" placeholder="أدخل اسم الملف هنا..." class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <!-- زر إنشاء وتحميل PDF للنصوص -->
+            <button onclick="startSmartGeneration('text')" class="w-full bg-gradient-to-l from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-4 px-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2 text-base sm:text-lg active:scale-[0.99]">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                </svg>
+                <span>إنشاء وتحميل ملف PDF</span>
+            </button>
+        </section>
+
+        <!-- شاشة التحضير الذكية (العداد التنازلي 5 ثوانٍ + الإعلان + زر التحميل النهائي) -->
+        <div id="smart-modal" class="hidden fixed inset-0 z-40 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6 sm:p-8 text-center fade-in relative border border-slate-100">
+                
+                <!-- زر إغلاق النافذة -->
+                <button onclick="closeSmartModal()" class="absolute top-4 left-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+
+                <!-- حالة المعالجة والعد التنازلي -->
+                <div id="preparing-state">
+                    <div class="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4 relative">
+                        <span id="countdown-number" class="text-2xl font-extrabold">5</span>
+                        <svg class="w-16 h-16 absolute inset-0 animate-spin text-blue-600/30" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg sm:text-xl font-extrabold text-slate-800 mb-1">جاري معالجة وتجهيز ملفك...</h3>
+                    <p class="text-xs sm:text-sm text-slate-500 mb-4">يتم الآن ضغط الصفحات وضبط الجودة العالية</p>
+
+                    <!-- شريط التقدم -->
+                    <div class="w-full bg-slate-100 rounded-full h-3 mb-6 overflow-hidden border border-slate-200">
+                        <div id="progress-bar" class="bg-gradient-to-l from-blue-600 to-indigo-500 h-3 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- حالة الجاهزية للتحميل (تظهر بعد انتهاء الـ 5 ثوانٍ) -->
+                <div id="ready-state" class="hidden">
+                    <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3">
+                        <svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                    </div>
+                    <h3 class="text-xl font-extrabold text-slate-800 mb-1">ملف PDF جاهز الآن!</h3>
+                    <p class="text-xs sm:text-sm text-slate-500 mb-4">اضغط على الزر الأخضر بالأسفل لحفظ الملف على جهازك</p>
+                </div>
+
+                <!-- المساحة الإعلانية رقم 2: داخل شاشة الانتظار -->
+                <div class="w-full bg-slate-50 border-2 border-dashed border-slate-300 rounded-2xl p-3 my-4 min-h-[160px] flex flex-col items-center justify-center overflow-hidden">
+                    <span class="text-[10px] text-slate-400 mb-1">إعلان ممول</span>
+                    <!-- ضع كود إعلان Adsterra هنا -->
+                </div>
+
+                <!-- زر التحميل النهائي الأخضر -->
+                <button id="
